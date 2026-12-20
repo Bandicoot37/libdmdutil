@@ -13,6 +13,14 @@
 namespace DMDUtil
 {
 
+static void Stretch192x64(const uint8_t* src, uint8_t* dst, unsigned w, unsigned h, unsigned bpp)
+{
+  for (unsigned y = 0; y < 64; ++y)
+    for (unsigned x = 0; x < 192; ++x)
+      memcpy(dst + (y * 192 + x) * bpp,
+             src + ((y * h / 64) * w + x * w / 192) * bpp, bpp);
+}
+
 void DMD::ZeDMDThread()
 {
   auto decoder = std::make_unique<OutputDecoder>();
@@ -21,6 +29,9 @@ void DMD::ZeDMDThread()
   decoder->excludeColorized = pConfig->IsExcludeColorizedFramesForZeDMD();
   decoder->targetWidth = m_pZeDMD->GetWidth();
   const int roundedCorners = pConfig->GetRoundedCorners();
+  const bool stretch = m_pZeDMD->GetWidth() == 192 && m_pZeDMD->GetHeight() == 64;
+  std::vector<uint8_t> stretched24(192 * 64 * 3);
+  std::vector<uint16_t> stretched565(192 * 64);
   uint16_t width = 0;
   uint16_t height = 0;
   std::vector<uint16_t> rgb565(DMDUTIL_MAX_FRAME_PIXELS);
@@ -65,28 +76,39 @@ void DMD::ZeDMDThread()
                  return;
                }
 
-               if (decoder->width != width || decoder->height != height)
+               const uint16_t sw = decoder->width, sh = decoder->height;
+               const uint16_t dw = stretch ? 192 : sw, dh = stretch ? 64 : sh;
+               if (!sw || !sh) return;
+               if (dw != width || dh != height)
                {
-                 Log(DMDUtil_LogLevel_INFO, "ZeDMD: Change frame size from %dx%d to %dx%d", width, height,
-                     decoder->width, decoder->height);
-                 width = decoder->width;
-                 height = decoder->height;
+                 width = dw;
+                 height = dh;
                  m_pZeDMD->SetFrameSize(width, height);
                }
-
-               Log(DMDUtil_LogLevel_DEBUG, "ZeDMD: Render frame buffer position %d at real buffer position %d",
-                   position, slot);
-
+               const bool resize = sw != dw || sh != dh;
                if (decoder->rgb565Source)
                {
-                 memcpy(rgb565.data(), update.segData, (size_t)width * height * sizeof(uint16_t));
-                 ApplyRoundedCornersRGB565(rgb565.data(), width, height, roundedCorners);
-                 m_pZeDMD->RenderRgb565(rgb565.data(), effects);
+                 memcpy(rgb565.data(), update.segData, (size_t)sw * sh * sizeof(uint16_t));
+                 uint16_t* pixels = rgb565.data();
+                 if (resize)
+                 {
+                   Stretch192x64(reinterpret_cast<const uint8_t*>(pixels),
+                                 reinterpret_cast<uint8_t*>(stretched565.data()), sw, sh, 2);
+                   pixels = stretched565.data();
+                 }
+                 ApplyRoundedCornersRGB565(pixels, dw, dh, roundedCorners);
+                 m_pZeDMD->RenderRgb565(pixels, effects);
                }
                else
                {
-                 ApplyRoundedCornersRGB24(decoder->rgb24, width, height, roundedCorners);
-                 m_pZeDMD->RenderRgb888(decoder->rgb24, effects);
+                 uint8_t* pixels = decoder->rgb24;
+                 if (resize)
+                 {
+                   Stretch192x64(pixels, stretched24.data(), sw, sh, 3);
+                   pixels = stretched24.data();
+                 }
+                 ApplyRoundedCornersRGB24(pixels, dw, dh, roundedCorners);
+                 m_pZeDMD->RenderRgb888(pixels, effects);
                }
              });
 }
