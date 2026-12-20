@@ -948,7 +948,8 @@ void DMD::FindDisplays()
               pZeDMD->EnableDebug();
               pZeDMD->EnableVerbose();
             }
-            pZeDMD->EnableUpscaling();
+            if (pZeDMD->GetWidth() != 192 || pZeDMD->GetHeight() != 64)
+              pZeDMD->EnableUpscaling();
             m_pZeDMDThread = new std::thread(&DMD::ZeDMDThread, this);
           }
           else
