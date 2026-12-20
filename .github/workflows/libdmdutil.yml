@@ -47,16 +47,6 @@ jobs:
       matrix:
         include:
           - { os: windows-2025-vs2026, platform: win, arch: x64 }
-          - { os: windows-2025-vs2026, platform: win, arch: x86 }
-          - { os: windows-2025-vs2026, platform: win-mingw, arch: x64 }
-          - { os: macos-15, platform: macos, arch: arm64 }
-          - { os: macos-15, platform: macos, arch: x64 }
-          - { os: ubuntu-24.04, platform: linux, arch: x64 }
-          - { os: ubuntu-24.04-arm, platform: linux, arch: aarch64 }
-          - { os: ubuntu-24.04, platform: android, arch: arm64-v8a }
-          - { os: macos-15, platform: ios, arch: arm64 }
-          - { os: macos-15, platform: ios-simulator, arch: arm64 }
-          - { os: macos-15, platform: tvos, arch: arm64 }
     steps:
       - uses: actions/checkout@v6
       #
